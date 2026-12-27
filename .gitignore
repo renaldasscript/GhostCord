@@ -38,3 +38,6 @@ rustcord.exe.keep
 
 # Local toolchain downloads for the build.
 .buildtools/
+
+# Built binary
+GhostCord.exe
