@@ -71,4 +71,5 @@ Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
 Write-Host ''
 Show-Banner
 Write-Host "Installed to $Dst\GhostCord.exe" -ForegroundColor Green
-Write-Host 'Run: C:\Users\clubb\AppData\Local\GhostCord\GhostCord.exe' -ForegroundColor Green
+Write-Host 'Launching GhostCord...' -ForegroundColor Green
+Start-Process -FilePath (Join-Path $Dst 'GhostCord.exe')

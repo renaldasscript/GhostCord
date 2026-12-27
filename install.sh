@@ -54,4 +54,9 @@ install -m 755 "$TMP/GhostCord" "$BIN"
 echo
 banner
 echo "GhostCord $TAG installed to $BIN"
-echo "Run it with: $BIN"
+echo "Launching GhostCord..."
+if command -v nohup >/dev/null 2>&1; then
+  nohup "$BIN" >/dev/null 2>&1 & disown 2>/dev/null || true
+else
+  "$BIN" >/dev/null 2>&1 &
+fi
