@@ -165,7 +165,6 @@ mod win {
         }
         result == 0
     }
-}
 
     /// Disable Discord's own startup entry (best effort).
     pub fn disable_discord_startup() {
