@@ -3,7 +3,7 @@
 # Downloads the latest release, replaces the old version, prints a banner.
 set -eu
 
-REPO="${REPO:-clubb/GhostCord}"
+REPO="${REPO:-renaldasscript/GhostCord}"
 ASSET="GhostCord-linux.tar.gz"
 BIN="$HOME/.local/bin/ghostcord"
 

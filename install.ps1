@@ -3,7 +3,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
-$Repo = if ($env:REPO) { $env:REPO } else { 'clubb/GhostCord' }
+$Repo = if ($env:REPO) { $env:REPO } else { 'renaldasscript/GhostCord' }
 $Asset = 'GhostCord.zip'
 
 function Get-LatestRelease {
