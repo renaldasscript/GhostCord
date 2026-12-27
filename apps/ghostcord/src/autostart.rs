@@ -30,6 +30,18 @@ pub use win::{opens_at_login, set};
 #[cfg(target_os = "linux")]
 pub use linux::{opens_at_login, quoted as exec_word, set};
 
+/// Disable Discord's own startup/autostart entry (best effort).
+pub fn disable_discord_startup() {
+    #[cfg(windows)]
+    {
+        win::disable_discord_startup();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::disable_discord_startup();
+    }
+}
+
 /// The sign-in entry's command for `exe`.
 #[cfg(any(windows, test))]
 fn command(exe: &Path, minimized: bool) -> std::ffi::OsString {
@@ -152,6 +164,19 @@ mod win {
             log::warn!("startup: couldn't change what Windows starts when you sign in (error {result})");
         }
         result == 0
+    }
+}
+
+    /// Disable Discord's own startup entry (best effort).
+    pub fn disable_discord_startup() {
+        let (run, approved) = (wide(RUN_KEY), wide(APPROVED_KEY));
+        for name in ["Discord", "DiscordPTB", "DiscordCanary", "DiscordDevelopment"] {
+            let n = wide(name);
+            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, run.as_ptr(), n.as_ptr()) };
+            let disabled: [u8; 12] = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, approved.as_ptr(), n.as_ptr(), RRF_RT_REG_BINARY, disabled.as_ptr().cast(), disabled.len() as u32) };
+        }
+        log::info!("startup: disabled Discord startup entries (best effort)");
     }
 }
 
@@ -304,6 +329,17 @@ mod linux {
         std::fs::rename(&new, file).inspect_err(|_| {
             let _ = std::fs::remove_file(&new);
         })
+    }
+
+    /// Disable Discord's own autostart entry (best effort).
+    pub fn disable_discord_startup() {
+        let Some(config) = directories::BaseDirs::new().map(|d| d.config_dir().to_path_buf()) else { return };
+        let dir = config.join("autostart");
+        for name in ["discord.desktop", "discord-stable.desktop", "discord-ptb.desktop", "discord-canary.desktop", "com.discordapp.Discord.desktop"] {
+            let file = dir.join(name);
+            let _ = std::fs::remove_file(&file);
+        }
+        log::info!("startup: disabled Discord autostart entries (best effort)");
     }
 }
 

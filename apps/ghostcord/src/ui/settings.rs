@@ -3301,22 +3301,44 @@ impl GhostCord {
     fn startup_rows(&mut self, ui: &mut Ui, t: &Theme) {
         let Some(exe) = crate::updater::installed_exe() else { return };
         let opens = crate::autostart::opens_at_login(exe);
-        if let Some(v) = toggle_row(ui, t, "Automatically open GhostCord when your computer starts up", "", opens) {
-            crate::autostart::set(exe, v, self.prefs.start_minimized);
+        if let Some(v) = toggle_row(ui, t, "Open GhostCord at startup", "Start GhostCord when you sign in.", opens) {
+            if v && !opens {
+                // Ask whether to replace Discord startup.
+                self.startup_replace_prompt = true;
+            } else if !v {
+                crate::autostart::set(exe, false, self.prefs.start_minimized);
+                self.startup_replace_prompt = false;
+            }
         }
+
+        if self.startup_replace_prompt && !opens {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Replace Discord at startup?").color(t.text_normal).size(13.0));
+                let yes = ui.add(egui::Button::new(egui::RichText::new("Yes, replace Discord").size(12.0)).fill(t.brand).min_size(egui::vec2(150.0, 28.0)));
+                let no = ui.add(egui::Button::new(egui::RichText::new("No, keep Discord").size(12.0)).min_size(egui::vec2(120.0, 28.0)));
+                if yes.clicked() {
+                    crate::autostart::disable_discord_startup();
+                    crate::autostart::set(exe, true, self.prefs.start_minimized);
+                    self.startup_replace_prompt = false;
+                }
+                if no.clicked() {
+                    crate::autostart::set(exe, true, self.prefs.start_minimized);
+                    self.startup_replace_prompt = false;
+                }
+            });
+            ui.add_space(8.0);
+        }
+
         // As in Discord: only with the switch above on, and off while it's off.
-        let minimized = opens && self.prefs.start_minimized;
-        let picked = ui.add_enabled_ui(opens, |ui| toggle_row(ui, t, "Start GhostCord minimized", "Start GhostCord in the background, out of your way.", minimized)).inner;
+        let opens_now = crate::autostart::opens_at_login(exe);
+        let minimized = opens_now && self.prefs.start_minimized;
+        let picked = ui.add_enabled_ui(opens_now, |ui| toggle_row(ui, t, "Start GhostCord minimized", "Start GhostCord in the background, out of your way.", minimized)).inner;
         if let Some(v) = picked {
-            // (Kept only once the entry says so too: else the switch would
-            // show one thing and the next start do another.)
             if crate::autostart::set(exe, true, v) {
                 self.prefs.start_minimized = v;
-                self.save_prefs();
             }
         }
     }
-
     fn system_tab(&mut self, ui: &mut Ui, t: &Theme) {
         section(ui, t, 0, "General");
         // Discord's: what the title bar's X does (not on macOS).

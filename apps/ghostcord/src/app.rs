@@ -473,6 +473,8 @@ pub struct GhostCord {
     pub web_panel_rect: Option<egui::Rect>,
     /// Tab requested to open (created once we have a rect/frame).
     pub web_panel_pending: Option<crate::web_panel::WebTab>,
+    /// Prompt: when enabling startup, ask to replace Discord startup.
+    pub startup_replace_prompt: bool,
     /// The warning about account locks beside the login page.
     pub lock_window: Option<LockWindow>,
     /// The last thing you did that Discord has ended logins right after.
@@ -1172,6 +1174,7 @@ impl GhostCord {
             web_panel: None,
             web_panel_rect: None,
             web_panel_pending: None,
+            startup_replace_prompt: false,
             lock_window: None,
             risky: None,
             captcha: None,
