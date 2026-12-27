@@ -605,11 +605,45 @@ fn swap_app(staged: &Path, app: &Path) -> std::io::Result<()> {
     })
 }
 
-/// GhostCordSetup's silent mode: it keeps the shortcuts and the settings, and
-/// moves the running program aside instead of closing it.
+/// Install a Windows update. Supports both the setup exe and the portable zip.
 #[cfg(windows)]
 fn run_installer(file: &Path, dir: &Path, version: &str) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
+    let name = file.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_ascii_lowercase();
+    if name.ends_with(".zip") {
+        // Portable zip: extract GhostCord.exe, replace old, relaunch.
+        let tmp = dir.join("update-tmp");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).map_err(|e| crate::i18n::trf("Couldn't extract GhostCord {version} ({e})", &[("version", &version), ("e", &e)]))?;
+        let status = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($args[0], $args[1])", &file.to_string_lossy(), &tmp.to_string_lossy()])
+            .creation_flags(0x0800_0000)
+            .status()
+            .map_err(|e| crate::i18n::trf("Couldn't extract GhostCord {version} ({e})", &[("version", &version), ("e", &e)]))?;
+        if !status.success() { return Err(crate::i18n::trf("Couldn't extract GhostCord {version}", &[("version", &version)])); }
+        let mut exe = None;
+        let mut stack = vec![tmp.clone()];
+        while let Some(p) = stack.pop() {
+            if let Ok(rd) = std::fs::read_dir(&p) {
+                for ent in rd.flatten() {
+                    let p = ent.path();
+                    if p.is_dir() { stack.push(p); }
+                    else if p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("GhostCord.exe")) { exe = Some(p); break; }
+                }
+            }
+            if exe.is_some() { break; }
+        }
+        let exe = exe.ok_or_else(|| crate::i18n::trf("GhostCord {version} is missing GhostCord.exe", &[("version", &version)]))?;
+        let target = dir.join(EXE);
+        let old = dir.join("ghostcord.old");
+        let _ = std::fs::remove_file(&old);
+        if target.exists() { std::fs::rename(&target, &old).map_err(|e| crate::i18n::trf("Couldn't replace old GhostCord ({e})", &[("e", &e)]))?; }
+        std::fs::copy(&exe, &target).map_err(|e| crate::i18n::trf("Couldn't install GhostCord {version} ({e})", &[("version", &version), ("e", &e)]))?;
+        let _ = std::fs::remove_dir_all(&tmp);
+        // Relaunch new version then exit old.
+        let _ = std::process::Command::new(&target).creation_flags(0x0800_0000).spawn();
+        std::process::exit(0);
+    }
     let result = std::process::Command::new(file)
         .arg("/S")
         .arg("--dir")
@@ -780,11 +814,10 @@ fn linux_folder(version: &str) -> String {
     format!("GhostCord-{version}-linux-{}", std::env::consts::ARCH)
 }
 
-/// The files a release updates each system from: the Windows installer,
-/// the Linux archive and the macOS disk image.
+/// The files a release updates each system from.
 fn release_files(version: &str) -> [String; 3] {
     let suffix = if cfg!(target_arch = "aarch64") { "-arm64" } else { "" };
-    [format!("GhostCordSetup-{version}{suffix}.exe"), format!("{}.tar.gz", linux_folder(version)), format!("GhostCord-{version}-macos-universal.dmg")]
+    [format!("GhostCord.zip"), "GhostCord-linux.tar.gz".to_string(), format!("GhostCord-{version}-macos-universal.dmg")]
 }
 
 /// The release a `/releases/tag/<tag>` page is for, with every system's

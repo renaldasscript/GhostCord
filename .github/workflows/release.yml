@@ -20,11 +20,15 @@ jobs:
       - name: Package
         run: |
           Compress-Archive -Path target/release/GhostCord.exe -DestinationPath GhostCord.zip -Force
+          $h = (Get-FileHash -Algorithm SHA256 .\GhostCord.zip).Hash.ToLower()
+          "$h  GhostCord.zip" | Out-File -Encoding ascii GhostCord.zip.sha256
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ghostcord-windows
-          path: GhostCord.zip
+          path: |
+            GhostCord.zip
+            GhostCord.zip.sha256
 
   build-linux:
     runs-on: ubuntu-latest
@@ -45,11 +49,14 @@ jobs:
         run: |
           chmod +x target/release/GhostCord
           tar -czf GhostCord-linux.tar.gz -C target/release GhostCord
+          sha256sum GhostCord-linux.tar.gz > GhostCord-linux.tar.gz.sha256
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ghostcord-linux
-          path: GhostCord-linux.tar.gz
+          path: |
+            GhostCord-linux.tar.gz
+            GhostCord-linux.tar.gz.sha256
 
   release:
     needs: [build-windows, build-linux]
@@ -70,7 +77,9 @@ jobs:
         with:
           files: |
             GhostCord.zip
+            GhostCord.zip.sha256
             GhostCord-linux.tar.gz
+            GhostCord-linux.tar.gz.sha256
           generate_release_notes: false
           draft: false
           prerelease: false
