@@ -58,6 +58,12 @@ pkill -x ghostcord 2>/dev/null || true
 rm -f "$BIN"
 install -m 755 "$TMP/GhostCord" "$BIN"
 
+# Record install path so GhostCord can offer startup/autoupdate integration.
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$DATA_HOME/ghostcord"
+printf '%s
+' "$BIN" > "$DATA_HOME/ghostcord/install-path"
+
 echo
 banner
 echo "GhostCord $TAG installed to $BIN"

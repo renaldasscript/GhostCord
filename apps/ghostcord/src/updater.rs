@@ -388,7 +388,9 @@ impl Install {
             }
             exe.parent()?.to_path_buf()
         };
-        dir.join(UNINSTALLER).exists().then_some(Self::Windows(dir))
+        let installed = dir.join(UNINSTALLER).exists()
+            || std::env::var_os("LOCALAPPDATA").map(PathBuf::from).is_some_and(|a| dir == a.join("GhostCord"));
+        installed.then_some(Self::Windows(dir))
     }
 
     /// The program `install.sh` recorded, when it is the one running.
