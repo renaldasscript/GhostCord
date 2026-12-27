@@ -14,37 +14,64 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable-x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release -p ghostcord
-      - run: Compress-Archive -Path target/release/GhostCord.exe -DestinationPath GhostCord.zip -Force
+      - name: Build GhostCord
+        run: cargo build --release -p ghostcord
+      - name: Package
+        run: |
+          Compress-Archive -Path target/release/GhostCord.exe -DestinationPath GhostCord.zip -Force
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghostcord-windows
+          path: GhostCord.zip
 
   build-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y cmake nasm libclang-dev clang
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config cmake nasm clang libclang-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libasound2-dev libxdo-dev libssl-dev \
+            libpipewire-0.3-dev libspa-0.2-dev
       - uses: dtolnay/rust-toolchain@stable
+      - name: Build GhostCord
+        run: cargo build --release -p ghostcord
+      - name: Package
+        run: |
+          chmod +x target/release/GhostCord
+          tar -czf GhostCord-linux.tar.gz -C target/release GhostCord
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          toolchain: stable-x86_64-unknown-linux-gnu
-      - run: rustup target add x86_64-unknown-linux-gnu
-      - run: cargo build --release -p ghostcord --target x86_64-unknown-linux-gnu
-      - run: tar -czf GhostCord-linux.tar.gz target/x86_64-unknown-linux-gnu/release/GhostCord
-      - run: chmod +x target/x86_64-unknown-linux-gnu/release/GhostCord
+          name: ghostcord-linux
+          path: GhostCord-linux.tar.gz
 
   release:
     needs: [build-windows, build-linux]
+    if: always() && needs.build-windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download windows
+        uses: actions/download-artifact@v4
         with:
           name: ghostcord-windows
-          path: dist
-      - uses: actions/download-artifact@v4
+      - name: Download linux
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: ghostcord-linux
-          path: dist
-      - uses: softprops/action-gh-release@v2
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: |
+            GhostCord.zip
+            GhostCord-linux.tar.gz
+          generate_release_notes: false
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
