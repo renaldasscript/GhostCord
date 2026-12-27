@@ -1407,8 +1407,13 @@ impl GhostCord {
         };
         let av = Rect::from_min_size(av_min, vec2(av_size, av_size));
         ui.painter().circle_filled(av.center(), av_size / 2.0 + 6.0, bg);
+        let owner = is_owner(&user.username);
         let picture = edit.as_ref().map_or_else(|| user.avatar_animated(160), |e| e.avatar.to_string());
-        paint_avatar(ui, av, Some(super::anim(&picture)), user.display_name());
+        if owner {
+            egui::Image::new(egui::ImageSource::Bytes { uri: "bytes://ghostcord-owner-pfp.png".into(), bytes: egui::load::Bytes::Static(include_bytes!("../../assets/icon-256.png")) }).rounding(av_size / 2.0).paint_at(ui, av);
+        } else {
+            paint_avatar(ui, av, Some(super::anim(&picture)), user.display_name());
+        }
         // Like Discord: in a small card the avatar opens the full profile;
         // in the full profile it shows the picture.
         let av_resp = ui.interact(av, egui::Id::new(("avatar_zoom", user.id.0, expandable, kind as u8)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1419,6 +1424,9 @@ impl GhostCord {
         if av_resp.clicked() && edit.is_none() {
             if expandable {
                 out.expand = true;
+            } else if owner {
+                let big = "bytes://ghostcord-owner-pfp.png".to_string();
+                out.view = Some(crate::features::MediaView { image: big.clone(), video: None, link: big, size: Some((1024.0, 1024.0)), file: None });
             } else {
                 let big = user.avatar_animated(1024);
                 out.view = Some(crate::features::MediaView { image: big.clone(), video: None, link: big, size: Some((1024.0, 1024.0)), file: None });
