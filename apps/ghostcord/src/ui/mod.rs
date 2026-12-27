@@ -321,7 +321,7 @@ impl GhostCord {
                                     let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0x1D, 0xB9, 0x54) };
                                     egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
                                 } else {
-                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "S", crate::style::semibold(14.0), c);
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "S", crate::style::bold(14.0), c);
                                 }
                             }
                             3 => {
@@ -329,7 +329,7 @@ impl GhostCord {
                                     let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0xFF, 0x00, 0x00) };
                                     egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
                                 } else {
-                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "Y", crate::style::semibold(14.0), c);
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "Y", crate::style::bold(14.0), c);
                                 }
                             }
                             _ => {

@@ -1,4 +1,4 @@
-﻿use eframe::egui;
+use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use wry::dpi::{PhysicalPosition, PhysicalSize};
@@ -61,7 +61,7 @@ impl WebPanel {
         let failed = Arc::new(AtomicBool::new(false));
         let bg = (18, 18, 20, 255);
         let mut context = crate::login_view::page_context();
-        let builder = WebViewBuilder::with_web_context(&mut context)
+        let builder = WebViewBuilder::new_with_web_context(&mut context)
             .with_bounds(bounds(rect, pixels_per_point))
             .with_url(tab.url())
             .with_background_color(bg)
