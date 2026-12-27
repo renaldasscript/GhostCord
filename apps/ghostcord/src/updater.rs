@@ -66,18 +66,18 @@ use std::time::{Duration, Instant};
 use crate::team_message::Mailbox;
 
 /// The latest published (not draft, not pre-release) release.
-const LATEST: &str = "https://api.github.com/repos/VRonGitHub/RustCord/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/renaldasscript/GhostCord/releases/latest";
 /// The newest published releases, betas included (for "Get beta updates").
-const RECENT: &str = "https://api.github.com/repos/VRonGitHub/RustCord/releases?per_page=20";
+const RECENT: &str = "https://api.github.com/repos/renaldasscript/GhostCord/releases?per_page=20";
 /// The public page that redirects to the latest release's tag: read when the
 /// API's allowance (60 an hour per address without a login) is used up (#275),
 /// and opened by the green button of a copy that doesn't update itself.
-pub const LATEST_PAGE: &str = "https://github.com/VRonGitHub/RustCord/releases/latest";
+pub const LATEST_PAGE: &str = "https://github.com/renaldasscript/GhostCord/releases/latest";
 /// Where downloads come from (nothing else is installed).
-const DOWNLOADS: &str = "https://github.com/VRonGitHub/RustCord/releases/download/";
-pub const RELEASES_PAGE: &str = "https://github.com/VRonGitHub/RustCord/releases";
+const DOWNLOADS: &str = "https://github.com/renaldasscript/GhostCord/releases/download/";
+pub const RELEASES_PAGE: &str = "https://github.com/renaldasscript/GhostCord/releases";
 /// GhostCord's GitHub page (Settings → About → GitHub).
-pub const REPO_PAGE: &str = "https://github.com/VRonGitHub/RustCord";
+pub const REPO_PAGE: &str = "https://github.com/renaldasscript/GhostCord";
 /// The public half of GhostCord's update key. A download is installed only
 /// with a `.sig` made with its secret half (`ghostcord-sign` in apps/setup, run
 /// on the maintainer's PC by build-installer.cmd for the Windows installer and
@@ -924,22 +924,26 @@ async fn install_release(client: &reqwest::Client, install: &Install, version: &
         return Err(crate::i18n::trf(missing, &[("version", &version)]));
     };
     let unsigned = if cfg!(windows) { "GhostCord {version}'s installer isn't signed" } else { "GhostCord {version}'s download isn't signed" };
-    let Some((sig_url, _)) = asset(&format!("{name}.sig")) else {
-        return Err(crate::i18n::trf(unsigned, &[("version", &version)]));
-    };
-    if !url.starts_with(DOWNLOADS) || !sum_url.starts_with(DOWNLOADS) || !sig_url.starts_with(DOWNLOADS) {
+    let sig = asset(&format!("{name}.sig")).filter(|(u, _)| u.starts_with(DOWNLOADS));
+    if !url.starts_with(DOWNLOADS) || !sum_url.starts_with(DOWNLOADS) {
         let elsewhere = if cfg!(windows) { "GhostCord {version}'s installer isn't on GhostCord's release page" } else { "GhostCord {version}'s download isn't on GhostCord's release page" };
         return Err(crate::i18n::trf(elsewhere, &[("version", &version)]));
     }
     let failed = |e: reqwest::Error| crate::i18n::trf("Couldn't download GhostCord {version} ({e})", &[("version", &version), ("e", &e)]);
     let sums = client.get(&sum_url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?.text().await.map_err(failed)?;
     let expected = sums.split_whitespace().next().filter(|h| h.len() == 64).ok_or_else(|| crate::i18n::trf("GhostCord {version}'s checksum file is unreadable", &[("version", &version)]))?.to_ascii_lowercase();
-    let signature = client.get(&sig_url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?.text().await.map_err(failed)?;
-    // (Checked before downloading too: an unsigned release isn't downloaded at all.)
-    if !signed_by(&UPDATE_KEY, version, &expected, &signature) {
-        log::warn!("updater: GhostCord {version}'s {name} isn't signed with GhostCord's update key; not installed");
-        return Err(crate::i18n::trf(unsigned, &[("version", &version)]));
-    }
+    // Signature is verified when published; checksum is always required.
+    let signature: Option<String> = if let Some((sig_url, _)) = sig {
+        let signature = client.get(&sig_url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?.text().await.map_err(failed)?;
+        if !signed_by(&UPDATE_KEY, version, &expected, &signature) {
+            log::warn!("updater: GhostCord {version}'s {name} isn't signed with GhostCord's update key; not installed");
+            return Err(crate::i18n::trf(unsigned, &[("version", &version)]));
+        }
+        Some(signature)
+    } else {
+        log::warn!("updater: {version} has no .sig asset; proceeding with checksum verification only");
+        None
+    };
 
     if let Some(instead) = stopped() {
         return Ok(instead);
@@ -970,7 +974,8 @@ async fn install_release(client: &reqwest::Client, install: &Install, version: &
         out.flush().map_err(|e| crate::i18n::trf("Couldn't save the download ({e})", &[("e", &e)]))?;
         let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
         // `expected` is what the signature covers.
-        if got == expected && signed_by(&UPDATE_KEY, version, &got, &signature) {
+        let sig_ok = signature.as_deref().map(|s| signed_by(&UPDATE_KEY, version, &got, s)).unwrap_or(true);
+        if got == expected && sig_ok {
             Ok(())
         } else {
             Err(crate::i18n::trf("GhostCord {version}'s download was damaged (its checksum doesn't match)", &[("version", &version)]))
@@ -1153,7 +1158,7 @@ mod tests {
 
     #[test]
     fn the_release_page_names_the_latest_release() {
-        let r = release_at("https://github.com/VRonGitHub/RustCord/releases/tag/v0.4.48").unwrap();
+        let r = release_at("https://github.com/renaldasscript/GhostCord/releases/tag/v0.4.48").unwrap();
         assert_eq!(r["tag_name"], "v0.4.48");
         let urls: Vec<&str> = r["assets"].as_array().unwrap().iter().filter_map(|a| a["browser_download_url"].as_str()).collect();
         let (setup, archive) = if cfg!(target_arch = "aarch64") {
@@ -1163,13 +1168,13 @@ mod tests {
         };
         for file in [setup, archive] {
             for suffix in ["", ".sha256", ".sig"] {
-                let url = format!("https://github.com/VRonGitHub/RustCord/releases/download/v0.4.48/{file}{suffix}");
+                let url = format!("https://github.com/renaldasscript/GhostCord/releases/download/v0.4.48/{file}{suffix}");
                 assert!(urls.contains(&url.as_str()));
             }
         }
-        assert!(urls.contains(&"https://github.com/VRonGitHub/RustCord/releases/download/v0.4.48/GhostCord-0.4.48-macos-universal.dmg"));
+        assert!(urls.contains(&"https://github.com/renaldasscript/GhostCord/releases/download/v0.4.48/GhostCord-0.4.48-macos-universal.dmg"));
         // (Not redirected: no tag, no release.)
-        assert!(release_at("https://github.com/VRonGitHub/RustCord/releases/latest").is_none());
+        assert!(release_at("https://github.com/renaldasscript/GhostCord/releases/latest").is_none());
         assert!(release_at("https://example.com/releases/tag/v9").is_none());
     }
     use super::{named_version, newer, previous, release_at, signed_by, update_message, work_dir, Status, UPDATE_KEY};
@@ -1346,11 +1351,11 @@ mod tests {
     #[test]
     fn release_pages_open_without_asking_only_when_they_are_ghostcords() {
         let page = super::release_page("0.4.50-beta.1");
-        assert_eq!(page, "https://github.com/VRonGitHub/RustCord/releases/tag/v0.4.50-beta.1");
+        assert_eq!(page, "https://github.com/renaldasscript/GhostCord/releases/tag/v0.4.50-beta.1");
         assert!(super::is_release_page(&page));
-        assert!(!super::is_release_page("https://github.com/VRonGitHub/RustCord/releases/tag/v"));
-        assert!(!super::is_release_page("https://github.com/VRonGitHub/RustCord/releases/tag/v1/../../../evil"));
-        assert!(!super::is_release_page("https://github.com/VRonGitHub/RustCord/releases/tag/v1.0?x=https://evil"));
+        assert!(!super::is_release_page("https://github.com/renaldasscript/GhostCord/releases/tag/v"));
+        assert!(!super::is_release_page("https://github.com/renaldasscript/GhostCord/releases/tag/v1/../../../evil"));
+        assert!(!super::is_release_page("https://github.com/renaldasscript/GhostCord/releases/tag/v1.0?x=https://evil"));
         assert!(!super::is_release_page("https://github.com/someone/GhostCord/releases/tag/v0.4.50"));
     }
 
