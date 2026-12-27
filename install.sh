@@ -41,7 +41,14 @@ fi
 
 echo "Downloading $ASSET..."
 TMP=$(mktemp -d)
-curl -sL "$URL" -o "$TMP/$ASSET"
+if command -v curl >/dev/null 2>&1; then
+  curl -fsSL "$URL" -o "$TMP/$ASSET"
+elif command -v wget >/dev/null 2>&1; then
+  wget -qO "$TMP/$ASSET" "$URL"
+else
+  echo "error: curl or wget is required" >&2
+  exit 1
+fi
 tar -xzf "$TMP/$ASSET" -C "$TMP"
 
 # Kill a running GhostCord so the file can be replaced.
