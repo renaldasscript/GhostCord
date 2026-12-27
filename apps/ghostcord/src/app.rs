@@ -467,6 +467,12 @@ pub struct GhostCord {
     pub search_history: Vec<(Id, Vec<String>)>,
     /// The embedded Discord login page, while open.
     pub login_view: Option<crate::login_view::LoginView>,
+    /// Embedded Spotify/YouTube web panel (WebView2), shown over the main content.
+    pub web_panel: Option<crate::web_panel::WebPanel>,
+    /// Where the web panel sits (main content rect), in egui points.
+    pub web_panel_rect: Option<egui::Rect>,
+    /// Tab requested to open (created once we have a rect/frame).
+    pub web_panel_pending: Option<crate::web_panel::WebTab>,
     /// The warning about account locks beside the login page.
     pub lock_window: Option<LockWindow>,
     /// The last thing you did that Discord has ended logins right after.
@@ -477,6 +483,7 @@ pub struct GhostCord {
     pub login_opened_at: Option<Instant>,
     /// Login page after a successful login: hidden, destroyed a bit later.
     pub retired_login_view: Option<(crate::login_view::LoginView, Instant)>,
+    pub retired_web_panel: Option<(crate::web_panel::WebPanel, Instant)>,
     /// The "Invite to Group DM" / "Add Friends to DM" dialog.
     pub group_invite: Option<crate::ui::group_dm::GroupInvite>,
     /// The "Leave '<group>'" confirmation dialog.
@@ -1162,11 +1169,15 @@ impl GhostCord {
             manage_accounts: None,
             switcher: None,
             login_view: None,
+            web_panel: None,
+            web_panel_rect: None,
+            web_panel_pending: None,
             lock_window: None,
             risky: None,
             captcha: None,
             login_opened_at: None,
             retired_login_view: None,
+            retired_web_panel: None,
             group_invite: None,
             group_leave: None,
             group_admin: None,
@@ -5982,6 +5993,63 @@ impl GhostCord {
             self.ctx.request_repaint_after(Duration::from_millis(4100));
         }
     }
+
+    pub(crate) fn open_web_panel(&mut self, tab: crate::web_panel::WebTab) {
+        // Toggle off if same tab is already open.
+        if self.web_panel.as_ref().is_some_and(|p| p.tab == tab) {
+            self.close_web_panel();
+            return;
+        }
+        self.close_web_panel();
+        self.web_panel_pending = Some(tab);
+        self.ctx.request_repaint();
+    }
+
+    pub(crate) fn close_web_panel(&mut self) {
+        self.retire_web_panel();
+        self.web_panel_rect = None;
+        self.web_panel_pending = None;
+    }
+
+    pub(crate) fn retire_web_panel(&mut self) {
+        if let Some(v) = self.web_panel.take() {
+            v.retire();
+            self.retired_web_panel = Some((v, Instant::now()));
+            self.ctx.request_repaint_after(Duration::from_millis(4100));
+        }
+    }
+
+    /// Open / move / close the embedded Spotify/YouTube web panel.
+    fn manage_web_panel(&mut self, frame: &eframe::Frame) {
+        if self.retired_web_panel.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4)) {
+            self.retired_web_panel = None;
+            crate::diagnostics::release_unused_memory();
+        }
+        if self.screen != Screen::Main {
+            self.retire_web_panel();
+            self.web_panel_rect = None;
+            self.web_panel_pending = None;
+            return;
+        }
+        let Some(rect) = self.web_panel_rect else {
+            // No rect yet: keep panel hidden if any.
+            if let Some(v) = &self.web_panel { v.hide(); }
+            return;
+        };
+        let ppp = self.ctx.pixels_per_point();
+        if self.web_panel.is_none() {
+            if let Some(tab) = self.web_panel_pending.take() {
+                match crate::web_panel::WebPanel::open(frame, rect, ppp, tab) {
+                    Ok(v) => { self.web_panel = Some(v); self.ctx.request_repaint(); }
+                    Err(e) => { log::warn!("web panel: {e}"); }
+                }
+            }
+            return;
+        }
+        if let Some(v) = &self.web_panel {
+            v.set_bounds(rect, ppp);
+        }
+    }
 }
 
 /// Frame timing (GHOSTCORD_PERF=1): frames per second and where time goes.
@@ -6959,6 +7027,7 @@ impl eframe::App for GhostCord {
             None => {}
         }
         self.manage_login_view(frame);
+        self.manage_web_panel(frame);
         self.manage_captcha(ctx, frame);
         self.manage_players(ctx, frame);
         if !hibernated {

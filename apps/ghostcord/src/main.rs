@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ansi;
 mod accounts;
@@ -54,6 +54,7 @@ mod features;
 mod games;
 mod live_picture;
 mod login_view;
+mod web_panel;
 mod captcha_view;
 #[cfg(feature = "memprof")]
 mod memprof;

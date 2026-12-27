@@ -286,26 +286,77 @@ impl GhostCord {
                         x -= 9.0;
                     }
                     x -= 4.0;
-                    for (glyph, tip, which) in [(icon::HELP, "Help", 0), (icon::INBOX, "Inbox", 1)] {
+                    // Right-side tools: Help, Inbox, then Spotify/YouTube/GhostCord web tabs.
+                    let mut open_web: Option<crate::web_panel::WebTab> = None;
+                    let mut close_web = false;
+                    for which in [0i32, 1, 2, 3, 4] {
+                        let (tip, is_inbox) = match which {
+                            0 => ("Help", false),
+                            1 => ("Inbox", true),
+                            2 => ("Spotify", false),
+                            3 => ("YouTube", false),
+                            _ => ("GhostCord", false),
+                        };
                         let r = Rect::from_center_size(pos2(x - 14.0, bar.center().y), vec2(28.0, 24.0));
                         x -= 36.0;
-                        let b = ui.interact(r, egui::Id::new(("title_tool", which)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-                        let active = which == 1 && self.inbox.is_some();
+                        let b = ui.interact(r, egui::Id::new(("title_tool", which)), Sense::click())
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        let active = (which == 1 && self.inbox.is_some())
+                            || (which == 2 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::Spotify))
+                            || (which == 3 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::YouTube));
                         if b.hovered() || active {
                             ui.painter().rect_filled(r, 4.0, t.bg_hover);
                         }
-                        // (A shade darker than the window buttons, as Discord's.)
                         let c = if b.hovered() || active { t.header_primary } else { t.interactive_normal.gamma_multiply(0.86) };
-                        // (Inbox notices hang from the Inbox button, which pulses for each.)
-                        let grow = if which == 1 { self.toasts.inbox_button(r) } else { 1.0 };
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, icon_font(17.0 * grow), c);
-                        if b.on_hover_text(crate::i18n::tr(tip)).clicked() {
-                            if which == 0 {
-                                ctx.open_url(egui::OpenUrl::new_tab("https://support.discord.com"));
-                            } else {
-                                open_inbox = Some(pos2(r.right(), bar.bottom() + 4.0));
+                        match which {
+                            0 => {
+                                ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::HELP, icon_font(17.0), c);
+                            }
+                            1 => {
+                                let grow = self.toasts.inbox_button(r);
+                                ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::INBOX, icon_font(17.0 * grow), c);
+                            }
+                            2 => {
+                                if let Some(img) = brand_icons::connection("spotify") {
+                                    let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0x1D, 0xB9, 0x54) };
+                                    egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
+                                } else {
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "S", crate::style::semibold(14.0), c);
+                                }
+                            }
+                            3 => {
+                                if let Some(img) = brand_icons::connection("youtube") {
+                                    let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0xFF, 0x00, 0x00) };
+                                    egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
+                                } else {
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "Y", crate::style::semibold(14.0), c);
+                                }
+                            }
+                            _ => {
+                                // GhostCord logo button: returns to GhostCord (closes web panel).
+                                let img = egui::ImageSource::Bytes {
+                                    uri: "bytes://ghostcord-topbar-logo".into(),
+                                    bytes: egui::load::Bytes::Static(include_bytes!("../../assets/icon-256.png")),
+                                };
+                                egui::Image::new(img).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
                             }
                         }
+                        if b.on_hover_text(crate::i18n::tr(tip)).clicked() {
+                            match which {
+                                0 => { ctx.open_url(egui::OpenUrl::new_tab("https://support.discord.com")); }
+                                1 => { open_inbox = Some(pos2(r.right(), bar.bottom() + 4.0)); }
+                                2 => { open_web = Some(crate::web_panel::WebTab::Spotify); }
+                                3 => { open_web = Some(crate::web_panel::WebTab::YouTube); }
+                                _ => { close_web = true; }
+                                #[allow(unreachable_patterns)]
+                                _ => {}
+                            }
+                        }
+                    }
+                    if close_web {
+                        self.close_web_panel();
+                    } else if let Some(tab) = open_web {
+                        self.open_web_panel(tab);
                     }
                 }
                 // Discord's update button, green, left of them: clickable once
@@ -451,6 +502,17 @@ impl GhostCord {
     fn main_panels(&mut self, ctx: &egui::Context) {
         let t = self.theme.clone();
         let start = std::time::Instant::now();
+        // If a web panel (Spotify/YouTube) is open or pending, give it the
+        // main content rect (roughly: below title bar, right of server+sidebar).
+        if self.web_panel.is_some() || self.web_panel_pending.is_some() {
+            let sr = ctx.screen_rect();
+            let left = if ui_theme::current().horizontal() { 0.0 } else { GUILD_BAR + 240.0 };
+            let top = 32.0; // title bar height
+            let rect = egui::Rect::from_min_max(egui::pos2(sr.left() + left, sr.top() + top), sr.max);
+            self.web_panel_rect = Some(rect);
+        } else {
+            self.web_panel_rect = None;
+        }
         let fill = |c: Color32| t.page(c);
         // The Horizontal UI theme: the server list runs along the top, over
         // the channel list and the chat.

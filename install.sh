@@ -49,7 +49,7 @@ pkill -x ghostcord 2>/dev/null || true
 
 # Remove the old version, then install the new one.
 rm -f "$BIN"
-install -m 755 "$TMP/ghostcord" "$BIN"
+install -m 755 "$TMP/GhostCord" "$BIN"
 
 echo
 banner
