@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# GhostCord installer for Linux.
+# Downloads the latest release, replaces the old version, prints a banner.
+set -eu
+
+REPO="${REPO:-clubb/GhostCord}"
+ASSET="GhostCord-linux.tar.gz"
+BIN="$HOME/.local/bin/ghostcord"
+
+banner() {
+  cat <<'EOF'
+   _____ _                   _ _   _____ _____ _   _ 
+  |_   _| |                 | | | ____|_   _| |_| (_) 
+    | | | |__   ___  __ _ __ | |   | __| __| | | |___  
+    | | | '_ \ / _ \/ _` |/ _` || |   | _| |/ _` | __/  
+    | | | | | |  __/ (_| | (_| || |___| | (_| | ||___ 
+    |_| |_| |_|\___|\__,_|\__,_|_|_____|  \__,_| \__|    
+EOF
+}
+
+get_latest() {
+  curl -s "https://api.github.com/repos/$REPO/releases/latest" \
+    | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/'
+}
+
+echo "Looking for the latest GhostCord release..."
+TAG=$(get_latest)
+if [ -z "$TAG" ]; then
+  echo "Could not find a release. Is the repo published?"
+  exit 1
+fi
+echo "Latest release: $TAG"
+
+URL=$(curl -s "https://api.github.com/repos/$REPO/releases/latest" \
+  | grep -o '"browser_download_url": *"[^"]*"' | grep "$ASSET" | cut -d'"' -f4)
+
+if [ -z "$URL" ]; then
+  echo "Asset $ASSET not found in release $TAG"
+  exit 1
+fi
+
+echo "Downloading $ASSET..."
+TMP=$(mktemp -d)
+curl -sL "$URL" -o "$TMP/$ASSET"
+tar -xzf "$TMP/$ASSET" -C "$TMP"
+
+# Kill a running GhostCord so the file can be replaced.
+pkill -x ghostcord 2>/dev/null || true
+
+# Remove the old version, then install the new one.
+rm -f "$BIN"
+install -m 755 "$TMP/ghostcord" "$BIN"
+
+echo
+banner
+echo "GhostCord $TAG installed to $BIN"
+echo "Run it with: $BIN"
