@@ -24,6 +24,7 @@ fn bounds(rect: egui::Rect, pixels_per_point: f32) -> wry::Rect {
 pub enum WebTab {
     Spotify,
     YouTube,
+    TikTok,
 }
 
 impl WebTab {
@@ -31,6 +32,7 @@ impl WebTab {
         match self {
             Self::Spotify => "https://open.spotify.com/",
             Self::YouTube => "https://music.youtube.com/",
+            Self::TikTok => "https://www.tiktok.com/",
         }
     }
 
@@ -38,6 +40,7 @@ impl WebTab {
         match self {
             Self::Spotify => "Spotify",
             Self::YouTube => "YouTube",
+            Self::TikTok => "TikTok",
         }
     }
 }

@@ -286,15 +286,16 @@ impl GhostCord {
                         x -= 9.0;
                     }
                     x -= 4.0;
-                    // Right-side tools: Help, Inbox, then Spotify/YouTube/GhostCord web tabs.
+                    // Right-side tools: Help, Inbox, then Spotify/YouTube/TikTok/GhostCord web tabs.
                     let mut open_web: Option<crate::web_panel::WebTab> = None;
                     let mut close_web = false;
-                    for which in [0i32, 1, 2, 3, 4] {
-                        let (tip, is_inbox) = match which {
+                    for which in [0i32, 1, 2, 3, 4, 5] {
+                        let (tip, _is_inbox) = match which {
                             0 => ("Help", false),
                             1 => ("Inbox", true),
                             2 => ("Spotify", false),
                             3 => ("YouTube", false),
+                            4 => ("TikTok", false),
                             _ => ("GhostCord", false),
                         };
                         let r = Rect::from_center_size(pos2(x - 14.0, bar.center().y), vec2(28.0, 24.0));
@@ -303,7 +304,8 @@ impl GhostCord {
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
                         let active = (which == 1 && self.inbox.is_some())
                             || (which == 2 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::Spotify))
-                            || (which == 3 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::YouTube));
+                            || (which == 3 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::YouTube))
+                            || (which == 4 && self.web_panel.as_ref().is_some_and(|p| p.tab == crate::web_panel::WebTab::TikTok));
                         if b.hovered() || active {
                             ui.painter().rect_filled(r, 4.0, t.bg_hover);
                         }
@@ -318,18 +320,23 @@ impl GhostCord {
                             }
                             2 => {
                                 if let Some(img) = brand_icons::connection("spotify") {
-                                    let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0x1D, 0xB9, 0x54) };
-                                    egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
+                                    egui::Image::new(img).paint_at(ui, Rect::from_center_size(r.center(), vec2(20.0, 20.0)));
                                 } else {
                                     ui.painter().text(r.center(), Align2::CENTER_CENTER, "S", crate::style::bold_font(14.0), c);
                                 }
                             }
                             3 => {
                                 if let Some(img) = brand_icons::connection("youtube") {
-                                    let tint = if b.hovered() || active { Color32::WHITE } else { Color32::from_rgb(0xFF, 0x00, 0x00) };
-                                    egui::Image::new(img).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
+                                    egui::Image::new(img).paint_at(ui, Rect::from_center_size(r.center(), vec2(20.0, 20.0)));
                                 } else {
                                     ui.painter().text(r.center(), Align2::CENTER_CENTER, "Y", crate::style::bold_font(14.0), c);
+                                }
+                            }
+                            4 => {
+                                if let Some(img) = brand_icons::connection("tiktok") {
+                                    egui::Image::new(img).paint_at(ui, Rect::from_center_size(r.center(), vec2(20.0, 20.0)));
+                                } else {
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "T", crate::style::bold_font(14.0), c);
                                 }
                             }
                             _ => {
@@ -347,9 +354,8 @@ impl GhostCord {
                                 1 => { open_inbox = Some(pos2(r.right(), bar.bottom() + 4.0)); }
                                 2 => { open_web = Some(crate::web_panel::WebTab::Spotify); }
                                 3 => { open_web = Some(crate::web_panel::WebTab::YouTube); }
+                                4 => { open_web = Some(crate::web_panel::WebTab::TikTok); }
                                 _ => { close_web = true; }
-                                #[allow(unreachable_patterns)]
-                                _ => {}
                             }
                         }
                     }
