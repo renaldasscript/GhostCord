@@ -3315,7 +3315,7 @@ impl GhostCord {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Replace Discord at startup?").color(t.text_normal).size(13.0));
                 let yes = ui.add(
-                    egui::Button::new(egui::RichText::new("Yes, replace Discord").size(12.0).color(t.button_primary_text))
+                    egui::Button::new(egui::RichText::new("Yes, replace Discord").size(12.0).color(egui::Color32::WHITE))
                         .fill(t.accent)
                         .min_size(egui::vec2(150.0, 28.0)),
                 );
