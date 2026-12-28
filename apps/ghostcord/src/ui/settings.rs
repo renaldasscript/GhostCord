@@ -3314,7 +3314,11 @@ impl GhostCord {
         if self.startup_replace_prompt && !opens {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Replace Discord at startup?").color(t.text_normal).size(13.0));
-                let yes = ui.add(egui::Button::new(egui::RichText::new("Yes, replace Discord").size(12.0)).fill(t.brand).min_size(egui::vec2(150.0, 28.0)));
+                let yes = ui.add(
+                    egui::Button::new(egui::RichText::new("Yes, replace Discord").size(12.0).color(t.button_primary_text))
+                        .fill(t.accent)
+                        .min_size(egui::vec2(150.0, 28.0)),
+                );
                 let no = ui.add(egui::Button::new(egui::RichText::new("No, keep Discord").size(12.0)).min_size(egui::vec2(120.0, 28.0)));
                 if yes.clicked() {
                     crate::autostart::disable_discord_startup();
